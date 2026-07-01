@@ -1,0 +1,38 @@
+name: Continuous Integration Security Guard
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  run_claude_audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set Auth Variables
+        run: echo "ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}" >> $GITHUB_ENV
+
+      - name: Non-Interactive Audit Run
+        run: |
+          claude -p "Audit src/api/ using /security-audit" \
+            --output-format json \
+            --json-schema '{
+              "type": "object",
+              "properties": {
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {"type": "string"},
+                      "vulnerability": {"type": "string"},
+                      "severity": {"type": "string"}
+                    },
+                    "required": ["file", "vulnerability", "severity"]
+                  }
+                }
+              },
+              "required": ["issues"]
+            }' > structural-report.json
